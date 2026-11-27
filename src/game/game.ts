@@ -1118,7 +1118,8 @@ export class Game {
       if (sp > 6) {
         p.dustT = 1 / 8;
         _v.set(Math.random() < 0.5 ? -0.9 : 0.9, -1.3, -0.4).applyQuaternion(s.quat).add(s.pos);
-        this.fx.dust(_v);
+        // wheels kick up dust off the ground, never off the asphalt
+        if (this.world?.gen.surfaceAt(_v.x, _v.z) !== 'paved') this.fx.dust(_v);
       }
     }
   }

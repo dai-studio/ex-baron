@@ -106,6 +106,38 @@
       <bpmn:task id="task_iorftlp3" name="In-flight key list" dai:type="dai.types.product.feature" dai:stepType="feature" dai:status="proposed" dai:acceptanceCriteria="- A &#39;Keys K&#39; panel top-left while flying (sortie and ending, not paused), desktop only: hidden on touch and on every menu.&#10;- Starts collapsed each page load, like Controls on the main menu; K or a click opens and closes it; it keeps its state across pauses and sorties.&#10;- Its table is copied at start-up from the main menu&#39;s keyboard Controls table (one source), without menu-only rows.&#10;- Clicking it never leaves focus on it, so flight keys keep working.&#10;- Paper panel with ink border in the HUD style; scrolls if taller than the screen allows." dai:valueStatement="Players can look up a key mid-flight without pausing or going back to the menu (requested on Hacker News)." />
       <bpmn:task id="task_t919q58c" name="Elevator trim" dai:type="dai.types.product.feature" dai:stepType="feature" dai:status="proposed" dai:acceptanceCriteria="- ControlInput.pitchTrim -1 (nose down) .. +1 (nose up) shifts the angle of attack the plane settles at hands-off (trimmedAlpha): +0.1 rad at full nose-up, −0.015 rad at full nose-down, never above 80% of the stall angle (with flaps too). Trim sets the hands-off airspeed; throttle then sets climb or descent.&#10;- Full nose-up flies slowly, well clear of the stall; full nose-down is about the fastest level cruise at full power (more made the wing stop lifting and the plane dive).&#10;- Keys: [ nose down, ] nose up, mouse wheel (forward = nose down, like a trim wheel), gamepad LB / RB, a tenth of full trim per step. T = &#39;trim for the speed I am flying&#39;: sets the trim so the current angle of attack becomes hands-off (airborne only).&#10;- Trim resets to neutral at every sortie start. No trim on touch (Arcade assist is the touch default).&#10;- HUD: TRIM row under FLAPS in the bottom-left panel (bar DN … UP with the setting marked, &#39;NOSE UP 3&#39; text), toast on every change.&#10;- Trim at 0 changes nothing: every existing flight and loadout test passes unchanged.&#10;- Tests: more nose-up trim flies slower hands-off for every plane, no stall or crash in a minute; T then letting go holds the speed within 15%; trim alone never asks for more than 80% of the stall angle.&#10;- Rudder and aileron trim: not needed yet (no engine torque in the model; auto-rudder). Aileron trim could later help fly a damaged wing home." dai:valueStatement="Set a speed and let go: long cross-country legs and approaches without holding the stick (requested on Hacker News by several players)." />
     </bpmn:subProcess>
+    <bpmn:subProcess id="task_2upuqme4" name="4. Procedural World" dai:notes="Everything outside the planes is generated from one seed: terrain, water, biomes, airfields, props and clouds. Generation is deterministic (same seed = same world) and streamed in chunks around the player.">
+      <bpmn:task id="task_a1hkufw3" name="World seed &#38; RNG" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="One 32-bit world seed (shareable via ?seed= in the URL). Sub-seeds are derived per system and per chunk by hashing (seed, system, chunkX, chunkZ), so chunks generate the same way in any order. Uses a small, fast PRNG (mulberry32 / sfc32). Never use Math.random() in world generation." dai:componentType="utility">
+        <bpmn:outgoing>flow_8lexa6sq</bpmn:outgoing>
+        <bpmn:outgoing>flow_g866r0c6</bpmn:outgoing>
+      </bpmn:task>
+      <bpmn:task id="task_a9gi0pkp" name="Terrain heightfield" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Height h(x,z) = continental fBm (low frequency) + ridged multifractal mountains masked by a mountain-ness noise + domain warping for natural shapes. Valleys are flattened near sea level for rivers and lakes. Heights are pre-quantised into gentle terraces to suit the cartoon look. The same function is used by the renderer, collision and AI terrain avoidance." dai:componentType="service">
+        <bpmn:incoming>flow_8lexa6sq</bpmn:incoming>
+        <bpmn:outgoing>flow_w5axtb59</bpmn:outgoing>
+        <bpmn:outgoing>flow_pe01q92v</bpmn:outgoing>
+      </bpmn:task>
+      <bpmn:sequenceFlow id="flow_8lexa6sq" sourceRef="task_a1hkufw3" targetRef="task_a9gi0pkp" />
+      <bpmn:task id="task_36byee10" name="Chunk streaming &#38; LOD" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="The world is split into 512 m chunks on a quadtree with 4-5 LOD levels around the camera. Meshes are built in Web Workers (heights, normals, vertex colours) and sent back as transferable ArrayBuffers. Skirts or stitched edges hide LOD cracks. Chunks are cached in an LRU pool. Prefetching follows the velocity vector, since planes are fast. Budget: ≤ 2 ms per frame on the main thread for uploads." dai:componentType="service">
+        <bpmn:incoming>flow_w5axtb59</bpmn:incoming>
+      </bpmn:task>
+      <bpmn:sequenceFlow id="flow_w5axtb59" sourceRef="task_a9gi0pkp" targetRef="task_36byee10" />
+      <bpmn:task id="task_4fhmg5sx" name="Biomes &#38; colouring" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Biome from height + moisture noise + slope: beach, meadow, farmland (patchwork fields), forest, rocky hills, snowy peaks. Each biome has a small flat colour palette chosen to suit the toon ramp. Farmland uses Voronoi cells for a patchwork-quilt look. Colours are baked into vertex colours (no textures) to keep the cartoon look and save memory." dai:componentType="service">
+        <bpmn:incoming>flow_pe01q92v</bpmn:incoming>
+        <bpmn:outgoing>flow_080kj7qv</bpmn:outgoing>
+      </bpmn:task>
+      <bpmn:task id="task_hhhtzd32" name="Water" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Sea level plane plus lakes and rivers carved into the heightfield. Toon water: 2-3 flat colour bands by depth, animated cartoon wave lines and white foam outlines where it meets the shore (from a depth difference)." dai:componentType="service" />
+      <bpmn:task id="task_s08w8fmy" name="Airfields &#38; props" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Airfields: found by searching for flat, large enough areas near the spawn; the terrain is flattened under the strip. Each has a 900 m paved runway with grass shoulders and overruns (section 8.3), a windsock (shows wind), jet-sized hangars and tents. Props: trees, farmhouses, windmills, barns, fences and church spires, placed with Poisson-disk sampling per biome and drawn with InstancedMesh." dai:componentType="service">
+        <bpmn:incoming>flow_080kj7qv</bpmn:incoming>
+      </bpmn:task>
+      <bpmn:task id="task_khsn8ths" name="Procedural clouds" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Cumulus clouds are clusters of puffy low-poly blobs. Cluster positions come from a 2D coverage noise per 1.6 km cell, with sizes from the seed. Cloud bases sit 200-460 m above the local ground (and every puff&#39;s underside at least 120 m above the ground below it), low enough to fly through after takeoff. They drift slowly with the wind. Rendered with the toon shader (2 bands + soft outline) and instanced. Flying into a cloud turns the screen fully white within ~0.2 s; after leaving it fades back to clear over ~1.5 s. The HUD stays visible on top. Coverage presets: Clear, Fair, Overcast." dai:componentType="service">
+        <bpmn:incoming>flow_g866r0c6</bpmn:incoming>
+      </bpmn:task>
+      <bpmn:task id="task_joe0jcb0" name="Wind &#38; weather" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="A global wind vector from the seed with gentle gusts (noise over time). It affects the flight model, cloud drift, the windsock and smoke trails. Time of day (morning, noon, golden hour) sets the sun direction and the palette of the sky and toon ramps." dai:componentType="utility" />
+      <bpmn:task id="task_6f8qaw8u" name="TerrainChunk" dai:type="dai.types.software.model" dai:stepType="model" dai:notes="interface TerrainChunk {&#10;  key: `${number},${number},${number}`; // x, z, lod&#10;  lod: number; size: number; resolution: number;&#10;  heights: Float32Array; normals: Int8Array; colors: Uint8Array;&#10;  props: InstanceBatch[];&#10;  state: &#39;queued&#39; | &#39;building&#39; | &#39;ready&#39; | &#39;evicted&#39;;&#10;}" dai:modelFormat="typescript" />
+      <bpmn:sequenceFlow id="flow_g866r0c6" sourceRef="task_a1hkufw3" targetRef="task_khsn8ths" />
+      <bpmn:sequenceFlow id="flow_pe01q92v" sourceRef="task_a9gi0pkp" targetRef="task_4fhmg5sx" />
+      <bpmn:sequenceFlow id="flow_080kj7qv" sourceRef="task_4fhmg5sx" targetRef="task_s08w8fmy" />
+    </bpmn:subProcess>
     <bpmn:subProcess id="task_w243etqq" name="5. Cartoon Rendering (WebGL 2)" dai:notes="The toon look: banded lighting, ink outlines, flat colours, stylised sky. Built on three.js WebGLRenderer with custom ShaderMaterials, plus a small post-processing chain. Each frame: shadow pass → opaque toon pass (+ normal/depth) → outline pass → transparent/effects → fog/tonemap → FXAA → HUD.">
       <bpmn:task id="task_ox45hj0p" name="Toon lighting shader" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="One shared ShaderMaterial (or MeshToonMaterial with onBeforeCompile) for every object. N·L goes through a 3-band ramp (shadow, mid, lit) via a small gradient texture, with smoothstep edges so the bands stay crisp but don&#39;t alias. Adds a rim light (fresnel) for silhouettes against the sky, and a specular &#39;glint&#39; band on plane paint and water. Takes shadows from one directional sun shadow map (cascades 2-3), stepped so shadows are hard cartoon shapes. Colours come from vertex colours or a tiny palette texture." dai:componentType="library">
         <bpmn:outgoing>flow_en0l5ldh</bpmn:outgoing>
@@ -121,7 +153,7 @@
       <bpmn:sequenceFlow id="flow_k6opxkjv" sourceRef="task_ux2nodj2" targetRef="task_wubbf19b" />
       <bpmn:task id="task_mhep3nsv" name="Stylised sky" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="A gradient sky dome (zenith → horizon colours set by time of day), a cartoon sun disc with a halo, and fog that matches the horizon colour so terrain fades seamlessly into the sky. No HDR skybox." dai:componentType="library" />
       <bpmn:task id="task_8zy8v9t0" name="Toon clouds" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Cloud blobs use the toon shader with a white/light-grey 2-band ramp, a soft rim and a thin outline. Vertex displacement with noise makes them gently &#39;breathe&#39;. The fragments near the camera dither-fade so the player can fly through. Far clouds turn into impostor billboards to save draw calls." dai:componentType="library" />
-      <bpmn:task id="task_s2yp6wu5" name="Effects" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="A GPU-instanced particle system with cartoon shapes: smoke puffs (toon-shaded spheres that grow and fade), fire, crash &#39;POW&#39; bursts, dust on takeoff and landing, water splashes, jet exhaust puffs and propeller blur discs. Shares the toon palette." dai:componentType="library" />
+      <bpmn:task id="task_s2yp6wu5" name="Effects" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="A GPU-instanced particle system with cartoon shapes: smoke puffs (toon-shaded spheres that grow and fade), fire, crash &#39;POW&#39; bursts, dust on takeoff and landing, water splashes, jet exhaust puffs and propeller blur discs. Shares the toon palette. Wheel dust (on the ground above 6 m/s, 8 puffs/s) only comes off unpaved ground (grass shoulders, overruns, fields), never off the paved runway (checked with surfaceAt at the wheel)." dai:componentType="library" />
       <bpmn:task id="task_71m60ynn" name="Quality tiers &#38; frame budget" dai:type="dai.types.business.requirement" dai:stepType="requirement" dai:notes="The tiers change view distance, LOD bias, shadow cascades, outline method (Low: hulls only), cloud count, particle caps and render scale. A Mobile tier exists for phones (§9.3). Dynamic resolution changes the render scale at the start of a frame, before the HUD and 3D render, in whole tenths: resizing a canvas clears it, so a resize after rendering showed an empty frame (a full-screen white flash) — fixed in plan task 30." dai:status="draft" dai:priority="must" dai:acceptanceCriteria="- Tiers Low / Medium / High, chosen automatically on startup from a GPU benchmark and frame times, and changeable in settings.&#10;- 60 fps target (16.6 ms): ≤ 8 ms GPU, ≤ 4 ms simulation + JS on Medium.&#10;- Dynamic resolution scaling when frame time stays above budget.&#10;- ≤ 300 draw calls per frame (instancing, merged chunks)." />
       <bpmn:task id="task_q8pyq4z0" name="Aircraft &#38; art assets" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Low-poly original aircraft built procedurally (≤ 3k triangles each): three player airframes (Biplane, Turboprop, Jet) with engine and wheel attachments and 8 paint liveries (section 8.2). Flat-colour materials driven by a palette, separate nodes for the propeller, ailerons, elevator and rudder so they animate. Exaggerated proportions (chunky engine, big wheels) for a cartoon feel." dai:componentType="library" />
       <bpmn:task id="task_g3qfsva4" name="Context loss &#38; fallback" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Handles webglcontextlost / restored: pauses the game, then rebuilds GPU resources from CPU-side data (chunks are regenerated from the seed). If WebGL 2 is not available, shows a friendly page with browser advice instead of a blank canvas." dai:componentType="utility" />
@@ -214,38 +246,6 @@
           </dai:fields>
         </bpmn:extensionElements>
       </bpmn:task>
-    </bpmn:subProcess>
-    <bpmn:subProcess id="task_2upuqme4" name="4. Procedural World" dai:notes="Everything outside the planes is generated from one seed: terrain, water, biomes, airfields, props and clouds. Generation is deterministic (same seed = same world) and streamed in chunks around the player.">
-      <bpmn:task id="task_a1hkufw3" name="World seed &#38; RNG" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="One 32-bit world seed (shareable via ?seed= in the URL). Sub-seeds are derived per system and per chunk by hashing (seed, system, chunkX, chunkZ), so chunks generate the same way in any order. Uses a small, fast PRNG (mulberry32 / sfc32). Never use Math.random() in world generation." dai:componentType="utility">
-        <bpmn:outgoing>flow_8lexa6sq</bpmn:outgoing>
-        <bpmn:outgoing>flow_g866r0c6</bpmn:outgoing>
-      </bpmn:task>
-      <bpmn:task id="task_a9gi0pkp" name="Terrain heightfield" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Height h(x,z) = continental fBm (low frequency) + ridged multifractal mountains masked by a mountain-ness noise + domain warping for natural shapes. Valleys are flattened near sea level for rivers and lakes. Heights are pre-quantised into gentle terraces to suit the cartoon look. The same function is used by the renderer, collision and AI terrain avoidance." dai:componentType="service">
-        <bpmn:incoming>flow_8lexa6sq</bpmn:incoming>
-        <bpmn:outgoing>flow_w5axtb59</bpmn:outgoing>
-        <bpmn:outgoing>flow_pe01q92v</bpmn:outgoing>
-      </bpmn:task>
-      <bpmn:sequenceFlow id="flow_8lexa6sq" sourceRef="task_a1hkufw3" targetRef="task_a9gi0pkp" />
-      <bpmn:task id="task_36byee10" name="Chunk streaming &#38; LOD" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="The world is split into 512 m chunks on a quadtree with 4-5 LOD levels around the camera. Meshes are built in Web Workers (heights, normals, vertex colours) and sent back as transferable ArrayBuffers. Skirts or stitched edges hide LOD cracks. Chunks are cached in an LRU pool. Prefetching follows the velocity vector, since planes are fast. Budget: ≤ 2 ms per frame on the main thread for uploads." dai:componentType="service">
-        <bpmn:incoming>flow_w5axtb59</bpmn:incoming>
-      </bpmn:task>
-      <bpmn:sequenceFlow id="flow_w5axtb59" sourceRef="task_a9gi0pkp" targetRef="task_36byee10" />
-      <bpmn:task id="task_4fhmg5sx" name="Biomes &#38; colouring" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Biome from height + moisture noise + slope: beach, meadow, farmland (patchwork fields), forest, rocky hills, snowy peaks. Each biome has a small flat colour palette chosen to suit the toon ramp. Farmland uses Voronoi cells for a patchwork-quilt look. Colours are baked into vertex colours (no textures) to keep the cartoon look and save memory." dai:componentType="service">
-        <bpmn:incoming>flow_pe01q92v</bpmn:incoming>
-        <bpmn:outgoing>flow_080kj7qv</bpmn:outgoing>
-      </bpmn:task>
-      <bpmn:task id="task_hhhtzd32" name="Water" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Sea level plane plus lakes and rivers carved into the heightfield. Toon water: 2-3 flat colour bands by depth, animated cartoon wave lines and white foam outlines where it meets the shore (from a depth difference)." dai:componentType="service" />
-      <bpmn:task id="task_s08w8fmy" name="Airfields &#38; props" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Airfields: found by searching for flat, large enough areas near the spawn; the terrain is flattened under the strip. Each has a 900 m paved runway with grass shoulders and overruns (section 8.3), a windsock (shows wind), jet-sized hangars and tents. Props: trees, farmhouses, windmills, barns, fences and church spires, placed with Poisson-disk sampling per biome and drawn with InstancedMesh." dai:componentType="service">
-        <bpmn:incoming>flow_080kj7qv</bpmn:incoming>
-      </bpmn:task>
-      <bpmn:task id="task_khsn8ths" name="Procedural clouds" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="Cumulus clouds are clusters of puffy low-poly blobs. Cluster positions come from a 2D coverage noise per 1.6 km cell, with sizes from the seed. Cloud bases sit 200-460 m above the local ground (and every puff&#39;s underside at least 120 m above the ground below it), low enough to fly through after takeoff. They drift slowly with the wind. Rendered with the toon shader (2 bands + soft outline) and instanced. Flying into a cloud turns the screen fully white within ~0.2 s; after leaving it fades back to clear over ~1.5 s. The HUD stays visible on top. Coverage presets: Clear, Fair, Overcast." dai:componentType="service">
-        <bpmn:incoming>flow_g866r0c6</bpmn:incoming>
-      </bpmn:task>
-      <bpmn:task id="task_joe0jcb0" name="Wind &#38; weather" dai:type="dai.types.software.component" dai:stepType="component" dai:notes="A global wind vector from the seed with gentle gusts (noise over time). It affects the flight model, cloud drift, the windsock and smoke trails. Time of day (morning, noon, golden hour) sets the sun direction and the palette of the sky and toon ramps." dai:componentType="utility" />
-      <bpmn:task id="task_6f8qaw8u" name="TerrainChunk" dai:type="dai.types.software.model" dai:stepType="model" dai:notes="interface TerrainChunk {&#10;  key: `${number},${number},${number}`; // x, z, lod&#10;  lod: number; size: number; resolution: number;&#10;  heights: Float32Array; normals: Int8Array; colors: Uint8Array;&#10;  props: InstanceBatch[];&#10;  state: &#39;queued&#39; | &#39;building&#39; | &#39;ready&#39; | &#39;evicted&#39;;&#10;}" dai:modelFormat="typescript" />
-      <bpmn:sequenceFlow id="flow_g866r0c6" sourceRef="task_a1hkufw3" targetRef="task_khsn8ths" />
-      <bpmn:sequenceFlow id="flow_pe01q92v" sourceRef="task_a9gi0pkp" targetRef="task_4fhmg5sx" />
-      <bpmn:sequenceFlow id="flow_080kj7qv" sourceRef="task_4fhmg5sx" targetRef="task_s08w8fmy" />
     </bpmn:subProcess>
     <bpmn:subProcess id="task_pzz7jdyi" name="8. Hangar &#38; Aircraft Customization" dai:notes="The player builds their own aircraft in the hangar before each sortie. A Loadout has three choices: plane style (Biplane, Turboprop, Jet), paint (8 colours) and wheels (Hard, Medium, Soft). The engine comes with the style: Biplane = wooden prop, Turboprop = turbo prop, Jet = jet engine. 3 × 8 × 3 = 72 combinations, all flyable. Style and wheels change how the plane flies; paint is cosmetic. Airfields are upgraded so every plane can take off and land.">
       <bpmn:subProcess id="task_40auldb9" name="8.1 Hangar screen &#38; loadout" dai:notes="Where the player chooses and previews a Loadout, and how that Loadout becomes flight numbers.">
@@ -479,580 +479,583 @@
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
       <bpmndi:BPMNShape id="task_4jr5s0d6_di" bpmnElement="task_4jr5s0d6" isExpanded="true">
-        <dc:Bounds x="40" y="50" width="1060" height="220" />
+        <dc:Bounds x="30" y="84" width="880" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_1b20th0f_di" bpmnElement="task_1b20th0f">
-        <dc:Bounds x="70" y="120" width="100" height="80" />
+        <dc:Bounds x="70" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_fa6q48n4_di" bpmnElement="task_fa6q48n4">
-        <dc:Bounds x="250" y="120" width="100" height="80" />
+        <dc:Bounds x="210" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_2mjnmids_di" bpmnElement="task_2mjnmids">
-        <dc:Bounds x="430" y="120" width="100" height="80" />
+        <dc:Bounds x="350" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_6bl3c6qz_di" bpmnElement="task_6bl3c6qz">
-        <dc:Bounds x="610" y="120" width="100" height="80" />
+        <dc:Bounds x="490" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_7oymt4a7_di" bpmnElement="task_7oymt4a7">
-        <dc:Bounds x="790" y="120" width="100" height="80" />
+        <dc:Bounds x="630" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_dlmjq7ne_di" bpmnElement="task_dlmjq7ne">
-        <dc:Bounds x="970" y="120" width="100" height="80" />
+        <dc:Bounds x="770" y="148" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_4a8dncsd_di" bpmnElement="task_4a8dncsd" isExpanded="true">
-        <dc:Bounds x="40" y="320" width="1520" height="310" />
+        <dc:Bounds x="30" y="308" width="1356" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="event_u9x5pis8_di" bpmnElement="event_u9x5pis8">
-        <dc:Bounds x="80" y="410" width="40" height="40" />
+        <dc:Bounds x="70" y="392" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_peq24fkg_di" bpmnElement="task_peq24fkg">
-        <dc:Bounds x="170" y="390" width="100" height="80" />
+        <dc:Bounds x="150" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_ozkbuppa_di" bpmnElement="flow_ozkbuppa">
-        <di:waypoint x="120" y="430" />
-        <di:waypoint x="170" y="430" />
+        <di:waypoint x="110" y="412" />
+        <di:waypoint x="150" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_mggvy1mn_di" bpmnElement="task_mggvy1mn">
-        <dc:Bounds x="320" y="390" width="100" height="80" />
+        <dc:Bounds x="290" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_iizk8oyj_di" bpmnElement="flow_iizk8oyj">
-        <di:waypoint x="270" y="430" />
-        <di:waypoint x="320" y="430" />
+        <di:waypoint x="250" y="412" />
+        <di:waypoint x="290" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_b04nlwc2_di" bpmnElement="task_b04nlwc2">
-        <dc:Bounds x="470" y="390" width="100" height="80" />
+        <dc:Bounds x="430" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_8cj3c7hn_di" bpmnElement="flow_8cj3c7hn">
-        <di:waypoint x="420" y="430" />
-        <di:waypoint x="470" y="430" />
+        <di:waypoint x="390" y="412" />
+        <di:waypoint x="430" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="gateway_ln9p454a_di" bpmnElement="gateway_ln9p454a">
-        <dc:Bounds x="626" y="406" width="48" height="48" />
+        <dc:Bounds x="570" y="388" width="48" height="48" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_2osp81md_di" bpmnElement="task_2osp81md">
-        <dc:Bounds x="880" y="390" width="100" height="80" />
+        <dc:Bounds x="658" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_tnxhphbc_di" bpmnElement="flow_tnxhphbc">
-        <di:waypoint x="674" y="430" />
-        <di:waypoint x="880" y="430" />
+        <di:waypoint x="618" y="412" />
+        <di:waypoint x="658" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_y3i9ictk_di" bpmnElement="task_y3i9ictk">
-        <dc:Bounds x="1030" y="390" width="100" height="80" />
+        <dc:Bounds x="798" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_koezycs4_di" bpmnElement="flow_koezycs4">
-        <di:waypoint x="980" y="430" />
-        <di:waypoint x="1030" y="430" />
+        <di:waypoint x="758" y="412" />
+        <di:waypoint x="798" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="gateway_c7tsytty_di" bpmnElement="gateway_c7tsytty">
-        <dc:Bounds x="1186" y="406" width="48" height="48" />
+        <dc:Bounds x="938" y="388" width="48" height="48" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_v5igvmmf_di" bpmnElement="flow_v5igvmmf">
-        <di:waypoint x="1130" y="430" />
-        <di:waypoint x="1186" y="430" />
+        <di:waypoint x="898" y="412" />
+        <di:waypoint x="938" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_qp0e8agg_di" bpmnElement="task_qp0e8agg">
-        <dc:Bounds x="1290" y="390" width="100" height="80" />
+        <dc:Bounds x="1166" y="372" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_q2qovmac_di" bpmnElement="flow_q2qovmac">
-        <di:waypoint x="1234" y="430" />
-        <di:waypoint x="1290" y="430" />
+        <di:waypoint x="986" y="412" />
+        <di:waypoint x="1166" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="event_gl1xgirx_di" bpmnElement="event_gl1xgirx">
-        <dc:Bounds x="1460" y="410" width="40" height="40" />
+        <dc:Bounds x="1306" y="392" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_9xvx3y9p_di" bpmnElement="flow_9xvx3y9p">
-        <di:waypoint x="1390" y="430" />
-        <di:waypoint x="1460" y="430" />
+        <di:waypoint x="1266" y="412" />
+        <di:waypoint x="1306" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_nm63znum_di" bpmnElement="task_nm63znum">
-        <dc:Bounds x="950" y="520" width="100" height="80" />
+        <dc:Bounds x="1026" y="492" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_6byrngb6_di" bpmnElement="flow_6byrngb6">
-        <di:waypoint x="674" y="430" />
-        <di:waypoint x="852" y="430" />
-        <di:waypoint x="852" y="560" />
-        <di:waypoint x="950" y="560" />
+        <di:waypoint x="618" y="412" />
+        <di:waypoint x="638" y="412" />
+        <di:waypoint x="638" y="532" />
+        <di:waypoint x="1026" y="532" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_62vsz4fm_di" bpmnElement="flow_62vsz4fm">
-        <di:waypoint x="1210" y="454" />
-        <di:waypoint x="1210" y="560" />
-        <di:waypoint x="1050" y="560" />
+        <di:waypoint x="986" y="412" />
+        <di:waypoint x="1006" y="412" />
+        <di:waypoint x="1006" y="532" />
+        <di:waypoint x="1026" y="532" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_d6tfryij_di" bpmnElement="flow_d6tfryij">
-        <di:waypoint x="1050" y="560" />
-        <di:waypoint x="1261" y="560" />
-        <di:waypoint x="1261" y="430" />
-        <di:waypoint x="1290" y="430" />
+        <di:waypoint x="1126" y="532" />
+        <di:waypoint x="1146" y="532" />
+        <di:waypoint x="1146" y="412" />
+        <di:waypoint x="1166" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_blvmys7o_di" bpmnElement="task_blvmys7o" isExpanded="true">
-        <dc:Bounds x="40" y="670" width="1390" height="460" />
+        <dc:Bounds x="30" y="652" width="600" height="544" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ulal5bhu_di" bpmnElement="task_ulal5bhu">
-        <dc:Bounds x="80" y="730" width="100" height="80" />
+        <dc:Bounds x="210" y="716" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_97b94fjq_di" bpmnElement="task_97b94fjq">
-        <dc:Bounds x="240" y="730" width="100" height="80" />
+        <dc:Bounds x="70" y="716" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_4ox45e0m_di" bpmnElement="task_4ox45e0m">
-        <dc:Bounds x="400" y="730" width="100" height="80" />
+        <dc:Bounds x="210" y="956" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_g3qvmscq_di" bpmnElement="task_g3qvmscq">
-        <dc:Bounds x="400" y="860" width="100" height="80" />
+        <dc:Bounds x="70" y="956" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_yhwx6d3d_di" bpmnElement="task_yhwx6d3d">
-        <dc:Bounds x="80" y="990" width="100" height="80" />
+        <dc:Bounds x="70" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ijppxp7e_di" bpmnElement="task_ijppxp7e">
-        <dc:Bounds x="240" y="990" width="100" height="80" />
+        <dc:Bounds x="210" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_clvy3yb9_di" bpmnElement="task_clvy3yb9">
-        <dc:Bounds x="400" y="990" width="100" height="80" />
+        <dc:Bounds x="350" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_b0fokrf1_di" bpmnElement="flow_b0fokrf1">
-        <di:waypoint x="240" y="770" />
-        <di:waypoint x="180" y="770" />
+        <di:waypoint x="170" y="756" />
+        <di:waypoint x="210" y="756" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_w243etqq_di" bpmnElement="task_w243etqq" isExpanded="true">
-        <dc:Bounds x="1080" y="670" width="500" height="460" />
+        <dc:Bounds x="1310" y="712" width="460" height="424" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ox45hj0p_di" bpmnElement="task_ox45hj0p">
-        <dc:Bounds x="1120" y="730" width="100" height="80" />
+        <dc:Bounds x="1350" y="776" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ux2nodj2_di" bpmnElement="task_ux2nodj2">
-        <dc:Bounds x="1280" y="730" width="100" height="80" />
+        <dc:Bounds x="1490" y="776" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_en0l5ldh_di" bpmnElement="flow_en0l5ldh">
-        <di:waypoint x="1220" y="770" />
-        <di:waypoint x="1280" y="770" />
+        <di:waypoint x="1450" y="816" />
+        <di:waypoint x="1490" y="816" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_wubbf19b_di" bpmnElement="task_wubbf19b">
-        <dc:Bounds x="1440" y="730" width="100" height="80" />
+        <dc:Bounds x="1630" y="776" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_k6opxkjv_di" bpmnElement="flow_k6opxkjv">
-        <di:waypoint x="1380" y="770" />
-        <di:waypoint x="1440" y="770" />
+        <di:waypoint x="1590" y="816" />
+        <di:waypoint x="1630" y="816" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_mhep3nsv_di" bpmnElement="task_mhep3nsv">
-        <dc:Bounds x="1120" y="860" width="100" height="80" />
+        <dc:Bounds x="1350" y="896" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_8zy8v9t0_di" bpmnElement="task_8zy8v9t0">
-        <dc:Bounds x="1280" y="860" width="100" height="80" />
+        <dc:Bounds x="1490" y="896" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_s2yp6wu5_di" bpmnElement="task_s2yp6wu5">
-        <dc:Bounds x="1440" y="860" width="100" height="80" />
+        <dc:Bounds x="1630" y="896" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_71m60ynn_di" bpmnElement="task_71m60ynn">
-        <dc:Bounds x="1120" y="990" width="100" height="80" />
+        <dc:Bounds x="1350" y="1016" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_q8pyq4z0_di" bpmnElement="task_q8pyq4z0">
-        <dc:Bounds x="1280" y="990" width="100" height="80" />
+        <dc:Bounds x="1490" y="1016" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_g3qfsva4_di" bpmnElement="task_g3qfsva4">
-        <dc:Bounds x="1440" y="990" width="100" height="80" />
+        <dc:Bounds x="1630" y="1016" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_pvogf6lt_di" bpmnElement="task_pvogf6lt" isExpanded="true">
-        <dc:Bounds x="40" y="1170" width="760" height="330" />
+        <dc:Bounds x="30" y="1236" width="740" height="424" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_p54xk6l0_di" bpmnElement="task_p54xk6l0">
-        <dc:Bounds x="70" y="1210" width="100" height="80" />
+        <dc:Bounds x="70" y="1300" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_9x9ocaif_di" bpmnElement="task_9x9ocaif">
-        <dc:Bounds x="220" y="1210" width="100" height="80" />
+        <dc:Bounds x="210" y="1300" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_3epxjsm1_di" bpmnElement="task_3epxjsm1">
-        <dc:Bounds x="370" y="1210" width="100" height="80" />
+        <dc:Bounds x="350" y="1300" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_hy2dzed0_di" bpmnElement="task_hy2dzed0">
-        <dc:Bounds x="520" y="1210" width="100" height="80" />
+        <dc:Bounds x="70" y="1420" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_kxhosx47_di" bpmnElement="task_kxhosx47">
-        <dc:Bounds x="670" y="1210" width="100" height="80" />
+        <dc:Bounds x="210" y="1420" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_voh0ks85_di" bpmnElement="task_voh0ks85">
-        <dc:Bounds x="70" y="1360" width="100" height="80" />
+        <dc:Bounds x="70" y="1540" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_9x8ae0vp_di" bpmnElement="task_9x8ae0vp">
-        <dc:Bounds x="220" y="1360" width="100" height="80" />
+        <dc:Bounds x="210" y="1540" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_y6oczx94_di" bpmnElement="task_y6oczx94">
-        <dc:Bounds x="370" y="1360" width="100" height="80" />
+        <dc:Bounds x="350" y="1540" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_mihopfzo_di" bpmnElement="task_mihopfzo">
-        <dc:Bounds x="520" y="1360" width="100" height="80" />
+        <dc:Bounds x="490" y="1540" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_0nidwr59_di" bpmnElement="task_0nidwr59">
-        <dc:Bounds x="670" y="1360" width="100" height="80" />
+        <dc:Bounds x="630" y="1540" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_gn0kagrc_di" bpmnElement="flow_gn0kagrc">
-        <di:waypoint x="170" y="1250" />
-        <di:waypoint x="220" y="1250" />
+        <di:waypoint x="170" y="1340" />
+        <di:waypoint x="210" y="1340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_q0k09oe0_di" bpmnElement="flow_q0k09oe0">
-        <di:waypoint x="320" y="1250" />
-        <di:waypoint x="370" y="1250" />
+        <di:waypoint x="310" y="1340" />
+        <di:waypoint x="350" y="1340" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_q2sfg83a_di" bpmnElement="task_q2sfg83a" isExpanded="true">
-        <dc:Bounds x="820" y="1170" width="760" height="330" />
+        <dc:Bounds x="810" y="1296" width="740" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_5jw8vdsg_di" bpmnElement="task_5jw8vdsg">
-        <dc:Bounds x="850" y="1210" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="task_51yn8js3_di" bpmnElement="task_51yn8js3">
-        <dc:Bounds x="1000" y="1210" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="task_b98u8sho_di" bpmnElement="task_b98u8sho">
-        <dc:Bounds x="1150" y="1210" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="task_8zp7uf65_di" bpmnElement="task_8zp7uf65">
-        <dc:Bounds x="1300" y="1210" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="task_hm0lu3ox_di" bpmnElement="task_hm0lu3ox">
-        <dc:Bounds x="1450" y="1210" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="task_tx77er50_di" bpmnElement="task_tx77er50">
         <dc:Bounds x="850" y="1360" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_51yn8js3_di" bpmnElement="task_51yn8js3">
+        <dc:Bounds x="990" y="1360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_b98u8sho_di" bpmnElement="task_b98u8sho">
+        <dc:Bounds x="1130" y="1360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_8zp7uf65_di" bpmnElement="task_8zp7uf65">
+        <dc:Bounds x="1270" y="1360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_hm0lu3ox_di" bpmnElement="task_hm0lu3ox">
+        <dc:Bounds x="1410" y="1360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="task_tx77er50_di" bpmnElement="task_tx77er50">
+        <dc:Bounds x="850" y="1480" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_q38py5l9_di" bpmnElement="task_q38py5l9">
-        <dc:Bounds x="1000" y="1360" width="100" height="80" />
+        <dc:Bounds x="990" y="1480" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_7frbr5gv_di" bpmnElement="task_7frbr5gv">
-        <dc:Bounds x="1150" y="1360" width="100" height="80" />
+        <dc:Bounds x="1130" y="1480" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_l7ftiuh3_di" bpmnElement="task_l7ftiuh3">
-        <dc:Bounds x="1300" y="1360" width="100" height="80" />
+        <dc:Bounds x="1270" y="1480" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ov4dgau7_di" bpmnElement="task_ov4dgau7">
-        <dc:Bounds x="1450" y="1360" width="100" height="80" />
+        <dc:Bounds x="1410" y="1480" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_2upuqme4_di" bpmnElement="task_2upuqme4" isExpanded="true">
-        <dc:Bounds x="560" y="670" width="500" height="460" />
+        <dc:Bounds x="670" y="652" width="600" height="544" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_a1hkufw3_di" bpmnElement="task_a1hkufw3">
-        <dc:Bounds x="600" y="730" width="100" height="80" />
+        <dc:Bounds x="710" y="716" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_a9gi0pkp_di" bpmnElement="task_a9gi0pkp">
-        <dc:Bounds x="760" y="730" width="100" height="80" />
+        <dc:Bounds x="850" y="716" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_8lexa6sq_di" bpmnElement="flow_8lexa6sq">
-        <di:waypoint x="700" y="770" />
-        <di:waypoint x="760" y="770" />
+        <di:waypoint x="810" y="756" />
+        <di:waypoint x="850" y="756" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_36byee10_di" bpmnElement="task_36byee10">
-        <dc:Bounds x="920" y="730" width="100" height="80" />
+        <dc:Bounds x="990" y="716" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_w5axtb59_di" bpmnElement="flow_w5axtb59">
-        <di:waypoint x="860" y="770" />
-        <di:waypoint x="920" y="770" />
+        <di:waypoint x="950" y="756" />
+        <di:waypoint x="990" y="756" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_4fhmg5sx_di" bpmnElement="task_4fhmg5sx">
-        <dc:Bounds x="600" y="860" width="100" height="80" />
+        <dc:Bounds x="990" y="836" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_hhhtzd32_di" bpmnElement="task_hhhtzd32">
-        <dc:Bounds x="760" y="860" width="100" height="80" />
+        <dc:Bounds x="710" y="956" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_s08w8fmy_di" bpmnElement="task_s08w8fmy">
-        <dc:Bounds x="920" y="860" width="100" height="80" />
+        <dc:Bounds x="1130" y="836" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_khsn8ths_di" bpmnElement="task_khsn8ths">
-        <dc:Bounds x="600" y="990" width="100" height="80" />
+        <dc:Bounds x="850" y="836" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_joe0jcb0_di" bpmnElement="task_joe0jcb0">
-        <dc:Bounds x="760" y="990" width="100" height="80" />
+        <dc:Bounds x="710" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_6f8qaw8u_di" bpmnElement="task_6f8qaw8u">
-        <dc:Bounds x="920" y="990" width="100" height="80" />
+        <dc:Bounds x="850" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_g866r0c6_di" bpmnElement="flow_g866r0c6">
-        <di:waypoint x="650" y="810" />
-        <di:waypoint x="650" y="990" />
+        <di:waypoint x="810" y="756" />
+        <di:waypoint x="830" y="756" />
+        <di:waypoint x="830" y="876" />
+        <di:waypoint x="850" y="876" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_pe01q92v_di" bpmnElement="flow_pe01q92v">
-        <di:waypoint x="760" y="770" />
-        <di:waypoint x="730" y="770" />
-        <di:waypoint x="730" y="900" />
-        <di:waypoint x="700" y="900" />
+        <di:waypoint x="950" y="756" />
+        <di:waypoint x="970" y="756" />
+        <di:waypoint x="970" y="876" />
+        <di:waypoint x="990" y="876" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_080kj7qv_di" bpmnElement="flow_080kj7qv">
-        <di:waypoint x="700" y="900" />
-        <di:waypoint x="920" y="900" />
+        <di:waypoint x="1090" y="876" />
+        <di:waypoint x="1130" y="876" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_pzz7jdyi_di" bpmnElement="task_pzz7jdyi" isExpanded="true">
-        <dc:Bounds x="30" y="1540" width="1550" height="630" />
+        <dc:Bounds x="30" y="1700" width="1460" height="752" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_40auldb9_di" bpmnElement="task_40auldb9" isExpanded="true">
-        <dc:Bounds x="60" y="1590" width="1490" height="170" />
+        <dc:Bounds x="70" y="1764" width="600" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ezcq0p5z_di" bpmnElement="task_ezcq0p5z" isExpanded="true">
-        <dc:Bounds x="60" y="1780" width="1490" height="170" />
+        <dc:Bounds x="710" y="1824" width="740" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_mlce99t8_di" bpmnElement="task_mlce99t8" isExpanded="true">
-        <dc:Bounds x="60" y="1970" width="1490" height="170" />
+        <dc:Bounds x="70" y="2108" width="460" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ajbm4w9f_di" bpmnElement="task_ajbm4w9f">
-        <dc:Bounds x="90" y="1645" width="100" height="80" />
+        <dc:Bounds x="110" y="1828" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_kitblluy_di" bpmnElement="task_kitblluy">
-        <dc:Bounds x="250" y="1645" width="100" height="80" />
+        <dc:Bounds x="250" y="1828" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_50f39qje_di" bpmnElement="task_50f39qje">
-        <dc:Bounds x="410" y="1645" width="100" height="80" />
+        <dc:Bounds x="390" y="1828" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_caoxvd5z_di" bpmnElement="task_caoxvd5z">
-        <dc:Bounds x="570" y="1645" width="100" height="80" />
+        <dc:Bounds x="110" y="1948" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_wof7zxx3_di" bpmnElement="task_wof7zxx3">
-        <dc:Bounds x="730" y="1645" width="100" height="80" />
+        <dc:Bounds x="250" y="1948" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_xss5vrpp_di" bpmnElement="task_xss5vrpp">
-        <dc:Bounds x="890" y="1645" width="100" height="80" />
+        <dc:Bounds x="390" y="1948" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_80dzr583_di" bpmnElement="task_80dzr583">
-        <dc:Bounds x="1050" y="1645" width="100" height="80" />
+        <dc:Bounds x="530" y="1948" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_eqw6wftd_di" bpmnElement="task_eqw6wftd">
-        <dc:Bounds x="90" y="1835" width="100" height="80" />
+        <dc:Bounds x="750" y="1888" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_7w9gp2fs_di" bpmnElement="task_7w9gp2fs">
-        <dc:Bounds x="250" y="1835" width="100" height="80" />
+        <dc:Bounds x="890" y="1888" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_smxl02nn_di" bpmnElement="task_smxl02nn">
-        <dc:Bounds x="410" y="1835" width="100" height="80" />
+        <dc:Bounds x="1030" y="1888" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_g87gcs23_di" bpmnElement="task_g87gcs23">
-        <dc:Bounds x="570" y="1835" width="100" height="80" />
+        <dc:Bounds x="1170" y="1888" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_bxq5nqnz_di" bpmnElement="task_bxq5nqnz">
-        <dc:Bounds x="730" y="1835" width="100" height="80" />
+        <dc:Bounds x="1310" y="1888" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_rrvdhu07_di" bpmnElement="task_rrvdhu07">
-        <dc:Bounds x="90" y="2025" width="100" height="80" />
+        <dc:Bounds x="110" y="2172" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_0kcdmlvp_di" bpmnElement="task_0kcdmlvp">
-        <dc:Bounds x="250" y="2025" width="100" height="80" />
+        <dc:Bounds x="250" y="2172" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_iv2q9bbx_di" bpmnElement="task_iv2q9bbx">
-        <dc:Bounds x="410" y="2025" width="100" height="80" />
+        <dc:Bounds x="390" y="2172" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_zbaq6ibn_di" bpmnElement="task_zbaq6ibn">
-        <dc:Bounds x="570" y="2025" width="100" height="80" />
+        <dc:Bounds x="110" y="2292" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_970qerxj_di" bpmnElement="task_970qerxj">
-        <dc:Bounds x="730" y="2025" width="100" height="80" />
+        <dc:Bounds x="250" y="2292" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_tvic4tao_di" bpmnElement="task_tvic4tao">
-        <dc:Bounds x="890" y="2025" width="100" height="80" />
+        <dc:Bounds x="390" y="2292" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_nh2769vw_di" bpmnElement="flow_nh2769vw">
-        <di:waypoint x="190" y="1685" />
-        <di:waypoint x="250" y="1685" />
+        <di:waypoint x="210" y="1868" />
+        <di:waypoint x="250" y="1868" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_0bfkswjz_di" bpmnElement="flow_0bfkswjz">
-        <di:waypoint x="350" y="1685" />
-        <di:waypoint x="410" y="1685" />
+        <di:waypoint x="350" y="1868" />
+        <di:waypoint x="390" y="1868" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_q168k8ph_di" bpmnElement="flow_q168k8ph">
-        <di:waypoint x="190" y="2065" />
-        <di:waypoint x="250" y="2065" />
+        <di:waypoint x="210" y="2212" />
+        <di:waypoint x="250" y="2212" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_bnf2nb4i_di" bpmnElement="flow_bnf2nb4i">
-        <di:waypoint x="350" y="2065" />
-        <di:waypoint x="410" y="2065" />
+        <di:waypoint x="350" y="2212" />
+        <di:waypoint x="390" y="2212" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow_mypsucaj_di" bpmnElement="flow_mypsucaj">
-        <di:waypoint x="570" y="430" />
-        <di:waypoint x="626" y="430" />
+        <di:waypoint x="530" y="412" />
+        <di:waypoint x="570" y="412" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_prw0r0bn_di" bpmnElement="task_prw0r0bn" isExpanded="true">
-        <dc:Bounds x="30" y="2210" width="1550" height="630" />
+        <dc:Bounds x="30" y="2492" width="1180" height="632" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_b69j0djf_di" bpmnElement="task_b69j0djf" isExpanded="true">
-        <dc:Bounds x="60" y="2260" width="1490" height="170" />
+        <dc:Bounds x="70" y="2556" width="460" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ft19sdvw_di" bpmnElement="task_ft19sdvw" isExpanded="true">
-        <dc:Bounds x="60" y="2450" width="1490" height="170" />
+        <dc:Bounds x="570" y="2616" width="600" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_6b9hcnhb_di" bpmnElement="task_6b9hcnhb" isExpanded="true">
-        <dc:Bounds x="60" y="2640" width="1490" height="170" />
+        <dc:Bounds x="70" y="2900" width="1020" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_sjpos6m3_di" bpmnElement="task_sjpos6m3">
-        <dc:Bounds x="90" y="2305" width="100" height="80" />
+        <dc:Bounds x="110" y="2620" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_drtp3fcq_di" bpmnElement="task_drtp3fcq">
-        <dc:Bounds x="270" y="2305" width="100" height="80" />
+        <dc:Bounds x="250" y="2620" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_d8xldxll_di" bpmnElement="flow_d8xldxll">
-        <di:waypoint x="190" y="2345" />
-        <di:waypoint x="270" y="2345" />
+        <di:waypoint x="210" y="2660" />
+        <di:waypoint x="250" y="2660" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_lapipn4n_di" bpmnElement="task_lapipn4n">
-        <dc:Bounds x="450" y="2305" width="100" height="80" />
+        <dc:Bounds x="390" y="2620" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_9q8izjes_di" bpmnElement="flow_9q8izjes">
-        <di:waypoint x="370" y="2345" />
-        <di:waypoint x="450" y="2345" />
+        <di:waypoint x="350" y="2660" />
+        <di:waypoint x="390" y="2660" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_ll3k05o4_di" bpmnElement="task_ll3k05o4">
-        <dc:Bounds x="630" y="2305" width="100" height="80" />
+        <dc:Bounds x="110" y="2740" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_fn4zg4h8_di" bpmnElement="task_fn4zg4h8">
-        <dc:Bounds x="810" y="2305" width="100" height="80" />
+        <dc:Bounds x="250" y="2740" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_7xd4vgss_di" bpmnElement="task_7xd4vgss">
-        <dc:Bounds x="90" y="2495" width="100" height="80" />
+        <dc:Bounds x="610" y="2680" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_dgsro7x2_di" bpmnElement="task_dgsro7x2">
-        <dc:Bounds x="270" y="2495" width="100" height="80" />
+        <dc:Bounds x="750" y="2680" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_ehz3ljkj_di" bpmnElement="flow_ehz3ljkj">
-        <di:waypoint x="190" y="2535" />
-        <di:waypoint x="270" y="2535" />
+        <di:waypoint x="710" y="2720" />
+        <di:waypoint x="750" y="2720" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_mrq3mosn_di" bpmnElement="task_mrq3mosn">
-        <dc:Bounds x="450" y="2495" width="100" height="80" />
+        <dc:Bounds x="890" y="2680" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_f3knpkm0_di" bpmnElement="flow_f3knpkm0">
-        <di:waypoint x="370" y="2535" />
-        <di:waypoint x="450" y="2535" />
+        <di:waypoint x="850" y="2720" />
+        <di:waypoint x="890" y="2720" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_f2i7n67n_di" bpmnElement="task_f2i7n67n">
-        <dc:Bounds x="630" y="2495" width="100" height="80" />
+        <dc:Bounds x="1030" y="2680" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_bb23q3dh_di" bpmnElement="flow_bb23q3dh">
-        <di:waypoint x="550" y="2535" />
-        <di:waypoint x="630" y="2535" />
+        <di:waypoint x="990" y="2720" />
+        <di:waypoint x="1030" y="2720" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_4x4s1ruk_di" bpmnElement="task_4x4s1ruk">
-        <dc:Bounds x="90" y="2685" width="100" height="80" />
+        <dc:Bounds x="110" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_0f89bis3_di" bpmnElement="task_0f89bis3">
-        <dc:Bounds x="270" y="2685" width="100" height="80" />
+        <dc:Bounds x="250" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_95w4siec_di" bpmnElement="task_95w4siec">
-        <dc:Bounds x="450" y="2685" width="100" height="80" />
+        <dc:Bounds x="390" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_ivtp6r1c_di" bpmnElement="task_ivtp6r1c">
-        <dc:Bounds x="630" y="2685" width="100" height="80" />
+        <dc:Bounds x="530" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_dd3tplaq_di" bpmnElement="task_dd3tplaq">
-        <dc:Bounds x="810" y="2685" width="100" height="80" />
+        <dc:Bounds x="670" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_r3uptjbx_di" bpmnElement="task_r3uptjbx">
-        <dc:Bounds x="990" y="2685" width="100" height="80" />
+        <dc:Bounds x="810" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_jl8iahtb_di" bpmnElement="task_jl8iahtb">
-        <dc:Bounds x="1170" y="2685" width="100" height="80" />
+        <dc:Bounds x="950" y="2964" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_qwcbumcz_di" bpmnElement="task_qwcbumcz" isExpanded="true">
-        <dc:Bounds x="30" y="2885" width="1550" height="230" />
+        <dc:Bounds x="30" y="3164" width="600" height="304" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_k9ozstk6_di" bpmnElement="task_k9ozstk6">
-        <dc:Bounds x="90" y="2970" width="100" height="80" />
+        <dc:Bounds x="70" y="3228" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_tpljcrfv_di" bpmnElement="task_tpljcrfv">
-        <dc:Bounds x="270" y="2970" width="100" height="80" />
+        <dc:Bounds x="210" y="3228" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_gj5v83ko_di" bpmnElement="flow_gj5v83ko">
-        <di:waypoint x="190" y="3010" />
-        <di:waypoint x="270" y="3010" />
+        <di:waypoint x="170" y="3268" />
+        <di:waypoint x="210" y="3268" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_5m8lrkcz_di" bpmnElement="task_5m8lrkcz">
-        <dc:Bounds x="450" y="2970" width="100" height="80" />
+        <dc:Bounds x="350" y="3228" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_ndvkdirt_di" bpmnElement="flow_ndvkdirt">
-        <di:waypoint x="370" y="3010" />
-        <di:waypoint x="450" y="3010" />
+        <di:waypoint x="310" y="3268" />
+        <di:waypoint x="350" y="3268" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_rb5gb66w_di" bpmnElement="task_rb5gb66w">
-        <dc:Bounds x="630" y="2970" width="100" height="80" />
+        <dc:Bounds x="490" y="3228" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_6dy95dc0_di" bpmnElement="flow_6dy95dc0">
-        <di:waypoint x="550" y="3010" />
-        <di:waypoint x="630" y="3010" />
+        <di:waypoint x="450" y="3268" />
+        <di:waypoint x="490" y="3268" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_hs1p7pm3_di" bpmnElement="task_hs1p7pm3">
-        <dc:Bounds x="810" y="2970" width="100" height="80" />
+        <dc:Bounds x="70" y="3348" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_79mm2v3i_di" bpmnElement="task_79mm2v3i">
-        <dc:Bounds x="990" y="2970" width="100" height="80" />
+        <dc:Bounds x="210" y="3348" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_wcoeipp3_di" bpmnElement="task_wcoeipp3">
-        <dc:Bounds x="1170" y="2970" width="100" height="80" />
+        <dc:Bounds x="350" y="3348" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_at3otb75_di" bpmnElement="task_at3otb75">
-        <dc:Bounds x="580" y="730" width="100" height="80" />
+        <dc:Bounds x="70" y="836" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_2b1sjj7y_di" bpmnElement="task_2b1sjj7y">
-        <dc:Bounds x="760" y="730" width="100" height="80" />
+        <dc:Bounds x="350" y="956" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_02nfraze_di" bpmnElement="task_02nfraze" isExpanded="true">
-        <dc:Bounds x="30" y="3160" width="1070" height="300" />
+        <dc:Bounds x="30" y="3508" width="600" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_78j5emvs_di" bpmnElement="task_78j5emvs">
-        <dc:Bounds x="430" y="3270" width="100" height="80" />
+        <dc:Bounds x="70" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_mizkgn4z_di" bpmnElement="task_mizkgn4z">
-        <dc:Bounds x="610" y="3270" width="100" height="80" />
+        <dc:Bounds x="210" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_j2q45mrr_di" bpmnElement="flow_j2q45mrr">
-        <di:waypoint x="530" y="3310" />
-        <di:waypoint x="610" y="3310" />
+        <di:waypoint x="170" y="3612" />
+        <di:waypoint x="210" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_rgcdj4vu_di" bpmnElement="task_rgcdj4vu">
-        <dc:Bounds x="790" y="3270" width="100" height="80" />
+        <dc:Bounds x="350" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_zfh2lonl_di" bpmnElement="flow_zfh2lonl">
-        <di:waypoint x="710" y="3310" />
-        <di:waypoint x="790" y="3310" />
+        <di:waypoint x="310" y="3612" />
+        <di:waypoint x="350" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_29kzxi0q_di" bpmnElement="task_29kzxi0q">
-        <dc:Bounds x="970" y="3270" width="100" height="80" />
+        <dc:Bounds x="490" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_1nkd12oc_di" bpmnElement="flow_1nkd12oc">
-        <di:waypoint x="890" y="3310" />
-        <di:waypoint x="970" y="3310" />
+        <di:waypoint x="450" y="3612" />
+        <di:waypoint x="490" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_mqoupkwg_di" bpmnElement="task_mqoupkwg">
-        <dc:Bounds x="940" y="730" width="100" height="80" />
+        <dc:Bounds x="490" y="1076" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_iorftlp3_di" bpmnElement="task_iorftlp3">
-        <dc:Bounds x="1120" y="730" width="100" height="80" />
+        <dc:Bounds x="210" y="836" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_t919q58c_di" bpmnElement="task_t919q58c">
-        <dc:Bounds x="1300" y="730" width="100" height="80" />
+        <dc:Bounds x="490" y="956" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_javclsu5_di" bpmnElement="task_javclsu5" isExpanded="true">
-        <dc:Bounds x="30" y="3490" width="1335" height="300" />
+        <dc:Bounds x="670" y="3508" width="740" height="184" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_cdcl3odj_di" bpmnElement="task_cdcl3odj">
-        <dc:Bounds x="515" y="3600" width="100" height="80" />
+        <dc:Bounds x="710" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="task_a5byq3dn_di" bpmnElement="task_a5byq3dn">
-        <dc:Bounds x="695" y="3600" width="100" height="80" />
+        <dc:Bounds x="850" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_tzrtyllb_di" bpmnElement="flow_tzrtyllb">
-        <di:waypoint x="615" y="3640" />
-        <di:waypoint x="695" y="3640" />
+        <di:waypoint x="810" y="3612" />
+        <di:waypoint x="850" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_e0xpyvg7_di" bpmnElement="task_e0xpyvg7">
-        <dc:Bounds x="875" y="3600" width="100" height="80" />
+        <dc:Bounds x="990" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_okg0islm_di" bpmnElement="flow_okg0islm">
-        <di:waypoint x="795" y="3640" />
-        <di:waypoint x="875" y="3640" />
+        <di:waypoint x="950" y="3612" />
+        <di:waypoint x="990" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_zfrrcb0v_di" bpmnElement="task_zfrrcb0v">
-        <dc:Bounds x="1055" y="3600" width="100" height="80" />
+        <dc:Bounds x="1130" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_tjoezw07_di" bpmnElement="flow_tjoezw07">
-        <di:waypoint x="975" y="3640" />
-        <di:waypoint x="1055" y="3640" />
+        <di:waypoint x="1090" y="3612" />
+        <di:waypoint x="1130" y="3612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="task_5cx1s74x_di" bpmnElement="task_5cx1s74x">
-        <dc:Bounds x="1235" y="3600" width="100" height="80" />
+        <dc:Bounds x="1270" y="3572" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow_cpyhb9mv_di" bpmnElement="flow_cpyhb9mv">
-        <di:waypoint x="1155" y="3640" />
-        <di:waypoint x="1235" y="3640" />
+        <di:waypoint x="1230" y="3612" />
+        <di:waypoint x="1270" y="3612" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
