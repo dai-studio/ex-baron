@@ -341,8 +341,13 @@
     <bpmn:sequenceFlow id="flow_f2ayzm0g" sourceRef="task_fwcjedln" targetRef="task_wx2bntta" />
     <bpmn:task id="task_o1bf5p8d" name="Skywriting mission" dai:notes="New: game/skyfont.ts (single-stroke font A–Z 0–9 ! ?, message clean-up), game/skywriting.ts (layout, corner splitting, Dubins connectors, altitude, SkyTracker, cues, score), fx/skysmoke.ts (persistent instanced puffs), ui/skyMap.ts (menu preview, HUD card, debrief picture). Changed: settings (mode &#39;sky&#39;, skyMessage, score in records), menus + index.html (Skywriting mission button and panel, debrief picture, Smoke key rows), input (text boxes don&#39;t send game keys, padHeld), guide arrows (any path, orange smoke segments), HUD (sky card, smoke cue, touch BRAKE → SMOKE, rejoin marker), game (air start, smoke, tracking, finish + reveal shot, sky debrief). Tuning: writing speed 2 Vs, radius at 50° bank, H = 4.5 r, connectors 0.8 r. HELLO WORLD! ≈ 32 km biplane, 133 km jet. tests/skywriting.test.ts (28 tests); all 130 pass, build OK. Checked headless in Chrome: menu preview, air start, HUD card and cue, reveal shot of HELLO, debrief 100/A+. Not yet hand-flown by a person.&#10;Follow-up: debrief trimmed to Result, Message, Writing score, Letters drawn, Flight time, Aircraft, World seed (By letter, Damage taken and Neatness removed; neatness still counts in the score)." dai:agentStatus="done" dai:planRef="task_d8uezt34">
       <bpmn:incoming>flow_6up6jsqn</bpmn:incoming>
+      <bpmn:outgoing>flow_vgcp905d</bpmn:outgoing>
     </bpmn:task>
     <bpmn:sequenceFlow id="flow_6up6jsqn" sourceRef="task_wx2bntta" targetRef="task_o1bf5p8d" />
+    <bpmn:task id="task_egkfiysm" name="No wheel dust on the runway" dai:notes="src/game/game.ts (ground-roll dust, ~line 1121): the wheel dust puff is only spawned when this.world.gen.surfaceAt(x, z) at the wheel is not &#39;paved&#39;. Asphalt rolls stay clean; grass, overruns and fields still kick up dust. design.dai §5 Effects notes updated; §4 Procedural World was also reordered/re-laid out in design.dai (no content change)." dai:agentStatus="done" dai:planRef="task_sgbywb6n">
+      <bpmn:incoming>flow_vgcp905d</bpmn:incoming>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="flow_vgcp905d" sourceRef="task_o1bf5p8d" targetRef="task_egkfiysm" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
@@ -833,6 +838,13 @@
       <bpmndi:BPMNEdge id="flow_6up6jsqn_di" bpmnElement="flow_6up6jsqn">
         <di:waypoint x="548" y="1220" />
         <di:waypoint x="628" y="1220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="task_egkfiysm_di" bpmnElement="task_egkfiysm">
+        <dc:Bounds x="808" y="1180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_vgcp905d_di" bpmnElement="flow_vgcp905d">
+        <di:waypoint x="728" y="1220" />
+        <di:waypoint x="808" y="1220" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
