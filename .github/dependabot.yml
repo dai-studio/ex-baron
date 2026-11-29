@@ -1,0 +1,19 @@
+# Dependabot version updates.
+#
+# cooldown: a release must be at least 7 days old before Dependabot proposes it.
+# Brand-new versions are where hijacked-maintainer / malicious-publish attacks
+# land, and most are caught and yanked within days. (Security updates for known
+# vulnerabilities are not held back by the cooldown.)
+#
+# Minor + patch bumps are grouped into one PR per ecosystem; majors get their own.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
