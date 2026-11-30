@@ -326,7 +326,10 @@ export class Game {
       (dt) => this.step(dt),
       (dt, a) => this.frame(dt, a),
     );
-    if (location.search.includes('debug')) void this.setupDebug();
+    // Dev server only: Vite drops this (and the lil-gui chunk) from production
+    // builds, so the live site ships no tuning panel and no window.baron, and its
+    // CSP needs no 'unsafe-inline' for lil-gui's injected <style>.
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('debug')) void this.setupDebug();
   }
 
   start() {
@@ -1500,15 +1503,19 @@ export class Game {
   // ---------------------------------------------------------------- debug
 
   private async setupDebug() {
-    const { default: GUI } = await import('lil-gui');
-    const gui = new GUI({ title: 'Flight model (live)' });
-    const keys = Object.keys(this.spec) as (keyof PlaneSpec)[];
-    for (const k of keys) gui.add(this.spec, k);
-    gui.close();
-    const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;left:8px;top:8px;font:12px monospace;color:#fff;background:rgba(0,0,0,.45);padding:3px 6px;border-radius:4px;pointer-events:none;z-index:10';
-    document.body.append(el);
-    this.stats = el;
-    (window as unknown as { baron: Game }).baron = this;
+    // The whole body is inside the DEV check (not just the call site): Rollup keeps
+    // unused class methods, but drops `if (false) {…}` blocks, dynamic import included.
+    if (import.meta.env.DEV) {
+      const { default: GUI } = await import('lil-gui');
+      const gui = new GUI({ title: 'Flight model (live)' });
+      const keys = Object.keys(this.spec) as (keyof PlaneSpec)[];
+      for (const k of keys) gui.add(this.spec, k);
+      gui.close();
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:8px;top:8px;font:12px monospace;color:#fff;background:rgba(0,0,0,.45);padding:3px 6px;border-radius:4px;pointer-events:none;z-index:10';
+      document.body.append(el);
+      this.stats = el;
+      (window as unknown as { baron: Game }).baron = this;
+    }
   }
 }

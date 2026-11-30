@@ -19,7 +19,7 @@ npm test         # vitest: world determinism, flight model, every hangar loadout
 npm run build    # static build in dist/ (host on any CDN)
 ```
 
-Add `?debug` to the URL to get a live flight-model tuning panel (lil-gui) and a stats overlay.
+With `npm run dev`, add `?debug` to the URL to get a live flight-model tuning panel (lil-gui) and a stats overlay. It is left out of production builds (`import.meta.env.DEV`), so it doesn't exist on the live site.
 
 ## Hangar
 
