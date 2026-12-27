@@ -113,6 +113,7 @@ export class Input {
   /** Poll gamepad buttons once per frame for edge detection. */
   pollPad() {
     const pad = this.gamepad();
+    this.padPrev.length = pad?.buttons.length ?? 0;
     if (!pad) return;
     pad.buttons.forEach((b, i) => {
       if (b.pressed && !this.padPrev[i]) {
