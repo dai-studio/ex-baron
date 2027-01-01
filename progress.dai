@@ -346,8 +346,13 @@
     <bpmn:sequenceFlow id="flow_6up6jsqn" sourceRef="task_wx2bntta" targetRef="task_o1bf5p8d" />
     <bpmn:task id="task_egkfiysm" name="No wheel dust on the runway" dai:notes="src/game/game.ts (ground-roll dust, ~line 1121): the wheel dust puff is only spawned when this.world.gen.surfaceAt(x, z) at the wheel is not &#39;paved&#39;. Asphalt rolls stay clean; grass, overruns and fields still kick up dust. design.dai §5 Effects notes updated; §4 Procedural World was also reordered/re-laid out in design.dai (no content change)." dai:agentStatus="done" dai:planRef="task_sgbywb6n">
       <bpmn:incoming>flow_vgcp905d</bpmn:incoming>
+      <bpmn:outgoing>flow_ary3lz6e</bpmn:outgoing>
     </bpmn:task>
     <bpmn:sequenceFlow id="flow_vgcp905d" sourceRef="task_o1bf5p8d" targetRef="task_egkfiysm" />
+    <bpmn:task id="task_yvbkgiwv" name="54. Open-source prep" dai:notes="Secret and env-file scans clean (gitleaks). History tidied with the owner&#39;s approval. .gitignore env rules, three.js MIT notice shipped with the build, README notes. 130 tests, tsc and build pass. Left: merge the PR, then repeat the checks on a fresh clone." dai:agentStatus="in_progress" dai:planRef="task_r81yztth">
+      <bpmn:incoming>flow_ary3lz6e</bpmn:incoming>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="flow_ary3lz6e" sourceRef="task_egkfiysm" targetRef="task_yvbkgiwv" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
@@ -845,6 +850,13 @@
       <bpmndi:BPMNEdge id="flow_vgcp905d_di" bpmnElement="flow_vgcp905d">
         <di:waypoint x="728" y="1220" />
         <di:waypoint x="808" y="1220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="task_yvbkgiwv_di" bpmnElement="task_yvbkgiwv">
+        <dc:Bounds x="988" y="1180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_ary3lz6e_di" bpmnElement="flow_ary3lz6e">
+        <di:waypoint x="908" y="1220" />
+        <di:waypoint x="988" y="1220" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
