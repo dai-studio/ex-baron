@@ -2,3 +2,7 @@ node_modules
 dist
 .shots
 .DS_Store
+.env*
+.envrc
+.dev.vars*
+!.env.example

@@ -19,6 +19,8 @@ npm test         # vitest: world determinism, flight model, every hangar loadout
 npm run build    # static build in dist/ (host on any CDN)
 ```
 
+No environment variables or accounts are needed to run or build it.
+
 With `npm run dev`, add `?debug` to the URL to get a live flight-model tuning panel (lil-gui) and a stats overlay. It is left out of production builds (`import.meta.env.DEV`), so it doesn't exist on the live site.
 
 ## Hangar
@@ -90,4 +92,4 @@ All art and audio are generated in code. There are no external asset files.
 
 ## License
 
-BSD 2-Clause License. Copyright (c) 2026, DAI Studio. See [LICENSE](LICENSE).
+BSD 2-Clause License. Copyright (c) 2026, DAI Studio. See [LICENSE](LICENSE). The built site includes three.js (MIT); its notice is in [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).
