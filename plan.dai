@@ -277,7 +277,7 @@
       <bpmn:outgoing>flow_bvgmcmsr</bpmn:outgoing>
     </bpmn:task>
     <bpmn:sequenceFlow id="flow_hee9b8qp" sourceRef="task_d8uezt34" targetRef="task_sgbywb6n" />
-    <bpmn:task id="task_r81yztth" name="54. Open-source prep" dai:notes="Owner request: run the &#39;Prepare a repo for open source&#39; workflow (https://dai.studio/ted/open-source-prep/raw/0ad6a8de) on this repo. Scan history for AI attribution, env files and secrets; rewrite only with owner approval; .gitignore, license, dependency licenses, README; verify." dai:agentStatus="in_progress">
+    <bpmn:task id="task_r81yztth" name="54. Open-source prep" dai:notes="Owner request: run the &#39;Prepare a repo for open source&#39; workflow (https://dai.studio/ted/open-source-prep/raw/0ad6a8de) on this repo. Scan history for AI attribution, env files and secrets; rewrite only with owner approval; .gitignore, license, dependency licenses, README; verify." dai:agentStatus="done">
       <bpmn:incoming>flow_bvgmcmsr</bpmn:incoming>
       <bpmn:outgoing>flow_5mbn7j00</bpmn:outgoing>
     </bpmn:task>

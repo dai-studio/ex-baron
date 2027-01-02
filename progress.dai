@@ -349,7 +349,7 @@
       <bpmn:outgoing>flow_ary3lz6e</bpmn:outgoing>
     </bpmn:task>
     <bpmn:sequenceFlow id="flow_vgcp905d" sourceRef="task_o1bf5p8d" targetRef="task_egkfiysm" />
-    <bpmn:task id="task_yvbkgiwv" name="54. Open-source prep" dai:notes="Secret and env-file scans clean (gitleaks). History tidied with the owner&#39;s approval. .gitignore env rules, three.js MIT notice shipped with the build, README notes. 130 tests, tsc and build pass. Left: merge the PR, then repeat the checks on a fresh clone." dai:agentStatus="in_progress" dai:planRef="task_r81yztth">
+    <bpmn:task id="task_yvbkgiwv" name="54. Open-source prep" dai:notes="Secret and env-file scans clean (gitleaks). History tidied with the owner&#39;s approval. .gitignore env rules, three.js MIT notice shipped with the build, README notes. PR #22 merged and deployed. Fresh clone on Node 26.13.1: scans clean, 130 tests and build pass." dai:agentStatus="done" dai:planRef="task_r81yztth">
       <bpmn:incoming>flow_ary3lz6e</bpmn:incoming>
     </bpmn:task>
     <bpmn:sequenceFlow id="flow_ary3lz6e" sourceRef="task_egkfiysm" targetRef="task_yvbkgiwv" />
